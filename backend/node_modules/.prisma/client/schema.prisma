@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Empresa {
+  id          Int        @id @default(autoincrement())
+  ruc         String     @unique
+  razonSocial String
+  dominio     String
+  logo        String?
+  correos     Correo[]
+  empleados   Empleado[]
+}
+
+model Empleado {
+  id            Int            @id @default(autoincrement())
+  dni           String         @unique
+  nombres       String
+  apellidos     String
+  telefono      String?
+  cargo         String
+  area          String
+  estado        EstadoEmpleado @default(PENDIENTE)
+  activo        Boolean        @default(true)
+  empresaId     Int
+  creadoEn      DateTime       @default(now())
+  actualizadoEn DateTime       @updatedAt
+  fechaBaja     DateTime?
+  estadoEntrega EstadoEntrega  @default(PENDIENTE)
+  fechaIngreso  DateTime?
+  sede          String?
+  accesosCorreo AccesoCorreo[]
+  correos       Correo[]
+  credenciales  Credencial[]
+  empresa       Empresa        @relation(fields: [empresaId], references: [id])
+  logs          LogSistemas[]
+  usuarioApp    UsuarioApp?
+}
+
+model Correo {
+  id            Int            @id @default(autoincrement())
+  direccion     String         @unique
+  password      String
+  tipo          TipoCorreo
+  esComun       Boolean        @default(false)
+  empresaId     Int
+  empleadoId    Int?
+  creadoEn      DateTime       @default(now())
+  actualizadoEn DateTime       @updatedAt
+  descripcion   String?
+  accesos       AccesoCorreo[]
+  empleado      Empleado?      @relation(fields: [empleadoId], references: [id])
+  empresa       Empresa        @relation(fields: [empresaId], references: [id])
+  credencial    Credencial?
+}
+
+model Credencial {
+  id              Int          @id @default(autoincrement())
+  tipo            TipoAcceso
+  cuenta          String
+  password        String
+  estado          EstadoAcceso @default(PENDIENTE)
+  empleadoId      Int
+  correoId        Int?         @unique
+  fechaAsignacion DateTime     @default(now())
+  esPrimario      Boolean      @default(false)
+  correo          Correo?      @relation(fields: [correoId], references: [id])
+  empleado        Empleado     @relation(fields: [empleadoId], references: [id])
+}
+
+model LogSistemas {
+  id          Int      @id @default(autoincrement())
+  accion      String
+  descripcion String
+  fecha       DateTime @default(now())
+  adminId     Int?
+  empleadoId  Int
+  empleado    Empleado @relation(fields: [empleadoId], references: [id])
+}
+
+model AccesoCorreo {
+  id         Int      @id @default(autoincrement())
+  correoId   Int
+  empleadoId Int
+  otorgadoEn DateTime @default(now())
+  correo     Correo   @relation(fields: [correoId], references: [id], onDelete: Cascade)
+  empleado   Empleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@unique([correoId, empleadoId])
+}
+
+model UsuarioApp {
+  id            Int      @id @default(autoincrement())
+  username      String   @unique
+  passwordHash  String
+  empleadoId    Int      @unique
+  rol           String   @default("TI")
+  fechaRegistro DateTime @default(now())
+  empleado      Empleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@map("usuarios_app")
+}
+
+enum EstadoEntrega {
+  PENDIENTE
+  ENTREGADO
+}
+
+enum EstadoEmpleado {
+  PENDIENTE
+  ACTIVO
+  BAJA
+}
+
+enum EstadoAcceso {
+  PENDIENTE
+  PROVISIONADO
+}
+
+enum TipoAcceso {
+  ACTIVE_DIRECTORY
+  CORREO_CORPORATIVO
+  GMAIL_PERSONAL
+  CORREO_COMUN
+  ZEROTIER
+  BITRIX24
+}
+
+enum TipoCorreo {
+  CORPORATIVO
+  GMAIL
+}
